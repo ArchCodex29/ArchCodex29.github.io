@@ -64,3 +64,11 @@ fi
 trap - EXIT
 
 printf 'Created %s\nCreated %s/\n' "$post_path" "$asset_path"
+windows_post_path="$(wslpath -w "$post_path")"
+printf '%s' "$windows_post_path" |
+    base64 -w 0 |
+    powershell.exe -NoProfile -NonInteractive -Command '
+        $encodedPath = [Console]::In.ReadToEnd()
+        $path = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedPath))
+        & code --reuse-window $path
+    '
