@@ -52,7 +52,7 @@ temporary_path="$(mktemp "$content_dir/.Devlog-$number.XXXXXX")"
 trap 'rm -f -- "$temporary_path"' EXIT
 {
     printf '# %s\n' "$title"
-    tail -n +2 "$template_path"
+    sed "1d; /^!\\[cover image\\]/s/##/$number/g" "$template_path"
 } > "$temporary_path"
 
 mkdir -- "$asset_path"
