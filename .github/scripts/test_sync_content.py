@@ -112,5 +112,32 @@ class GistReferenceTests(unittest.TestCase):
         self.assertEqual(self.rewrite(content), content)
 
 
+class YouTubeLinkTests(unittest.TestCase):
+    def test_rewrites_standalone_short_link_paragraph(self):
+        content = "Before\n\nhttps://youtu.be/boNNdZ7f_yM\n\nAfter"
+
+        self.assertEqual(
+            sync_content.rewrite_youtube_links(content),
+            "Before\n\n{{< youtube boNNdZ7f_yM >}}\n\nAfter",
+        )
+
+    def test_rewrites_standalone_youtube_watch_link(self):
+        content = "https://www.youtube.com/watch?v=boNNdZ7f_yM&t=30s"
+
+        self.assertEqual(
+            sync_content.rewrite_youtube_links(content),
+            "{{< youtube boNNdZ7f_yM >}}",
+        )
+
+    def test_leaves_inline_and_non_youtube_links_unchanged(self):
+        content = (
+            "Watch https://youtu.be/boNNdZ7f_yM\n"
+            "https://example.com/video\n"
+            "[Video](https://youtu.be/boNNdZ7f_yM)"
+        )
+
+        self.assertEqual(sync_content.rewrite_youtube_links(content), content)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,7 +23,7 @@ import shutil
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import yaml
 
@@ -50,6 +50,7 @@ MD_LINK_RE = re.compile(r'(?<!!)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 DEVLOG_FILENAME_RE = re.compile(r"^Devlog#(\d+) - .+\.md$")
 GIST_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 GITHUB_USERNAME_RE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")
+YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -245,6 +246,40 @@ def rewrite_gist_refs(
     return MD_LINK_RE.sub(replace, content)
 
 
+def rewrite_youtube_links(content: str) -> str:
+    """Rewrite paragraphs containing only a YouTube video URL to Hugo shortcodes."""
+    def replace(match: re.Match) -> str:
+        reference = match.group(1)
+        try:
+            parsed = urlsplit(reference)
+        except ValueError:
+            return match.group(0)
+
+        hostname = (parsed.hostname or "").lower()
+        video_id = None
+        if hostname in {"youtu.be", "www.youtu.be"}:
+            path_parts = parsed.path.strip("/").split("/")
+            if len(path_parts) == 1:
+                video_id = path_parts[0]
+        elif hostname in {"youtube.com", "www.youtube.com", "m.youtube.com"}:
+            if parsed.path == "/watch":
+                video_id = parse_qs(parsed.query).get("v", [None])[0]
+            elif parsed.path.startswith(("/embed/", "/shorts/")):
+                path_parts = parsed.path.strip("/").split("/")
+                if len(path_parts) == 2:
+                    video_id = path_parts[1]
+
+        if not video_id or not YOUTUBE_VIDEO_ID_RE.fullmatch(video_id):
+            return match.group(0)
+        return f"{{{{< youtube {video_id} >}}}}"
+
+    url_pattern = r"https?://[^\s<>]+"
+    youtube_url_paragraph = re.compile(
+        rf"(?m)^[ \t]*({url_pattern})[ \t]*$"
+    )
+    return youtube_url_paragraph.sub(replace, content)
+
+
 def sync_markdown(src: Path) -> None:
     """
     Process one markdown file:
@@ -277,6 +312,7 @@ def sync_markdown(src: Path) -> None:
     body = src.read_text(encoding="utf-8")
     body = rewrite_image_refs(body, src)
     body = rewrite_gist_refs(body, src)
+    body = rewrite_youtube_links(body)
 
     # dest = SITE_CONTENT / Path(*parts)
     dest_name = src.name.removesuffix('.draft.md') + '.md' if is_draft else src.name
